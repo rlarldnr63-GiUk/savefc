@@ -16,7 +16,8 @@ resolveCard = function(S,d,i){
   return _rcPol0(S,d,i);
 };
 // 직업 사건은 한 인생에서 같은 것 최대 2번
-JOB_EVENTS.forEach(e=>{ const f=e.if; e.if=S=>f(S) && !(S.evCnt && (S.evCnt[e.id]||0)>=2); });
+const JOB_EV_TWICE=new Set(['cr_algo','cr_burn','dl_rain','sb_rent','tc_parent','md_er','sl_target']);
+JOB_EVENTS.forEach(e=>{ const f=e.if; e.if=S=>f(S) && !(S.evCnt && (S.evCnt[e.id]||0)>=(JOB_EV_TWICE.has(e.id)?2:1)); });
 
 // ---------- 1) 빨리 감기 ----------
 function paceMult(S){
@@ -75,7 +76,7 @@ const LATE = [
  {id:'late_inherit_fight', a:[55,80], if:S=>S.siblings>0 && S.f.has('부모별세'), w:1.5, t:'부모님 집을 두고 형제들 사이에 말이 많다.', c:[
   {l:'내 몫을 포기한다', run:S=>{ add(S,{돈:-500, 인:5, 행:4}); return '“네가 제일 착하다.” 그 말이면 됐다. 명절에 다시 모였다.'; }},
   {l:'법대로 하자고 한다', run:S=>{ add(S,{돈:1500, 인:-8, 행:-6}); S.titles.add('상속 분쟁'); return '돈은 받았다. 형제 단톡방이 조용해졌다.'; }}]},
- {id:'late_smart', a:[65,90], w:1.5, t:'손주가 스마트폰으로 영상 만드는 법을 알려준다고 한다.', c:[
+ {id:'late_smart', a:[65,90], w:1.5, t:S=>S.kids>0?'손주가 스마트폰으로 영상 만드는 법을 알려준다고 한다.':'복지관 스마트폰 교실에서 영상 만드는 법을 알려준다고 한다.', c:[
   {l:'배워서 유튜브를 해본다', run:S=>{ if(R()<.12){ add(S,{돈:1200, 행:12, 인:8}); S.titles.add('실버 유튜버'); hl(S,`${S.age}세, 실버 유튜버로 떴다`); return '“할머니(할아버지)의 김치 담그기” 영상이 100만 뷰를 넘었다.'; } add(S,{행:5}); return '구독자 37명. 다 아는 사람이지만 행복하다.'; }},
   {l:'사진 보내는 법만', run:S=>{ add(S,{행:2}); return '가족 단톡방에 꽃 사진을 하루 세 장씩 올린다.'; }}]},
  {id:'late_friend_go', a:[65,92], w:1.5, t:'50년 지기 친구의 부고 문자가 왔다.', c:[
@@ -132,6 +133,7 @@ ending = function(S){
   else if(S.age>=95) set('백세 인생','한 세기를 건너왔다. 바뀐 세상을 다 봤다.');
   else if(e.asset>=300000 && S.wealth0<=6) set('자수성가 부자','맨손으로 시작해 큰 재산을 일궜다.');
   else if(e.asset>=300000) set('대를 이은 부자','물려받은 것을 지켜냈고, 더 불렸다.');
+  else if(S.age>=70 && ['황혼의 로맨스','자서전 작가','순례길 완주','실버 유튜버'].filter(x=>T.has(x)).length>=1 && e.avgH>=42) set('늦게 꽃핀 인생','남들이 끝났다고 할 때 새로 시작했다.');
   else if(S.f.has('꿈이룸') && S.dream) set(`꿈을 이룬 ${S.dream}`,'어릴 적 적어 낸 장래희망대로 살았다.');
   else if(S.kids>=3 && (S.h.kid||0)>=60) set('대가족의 어른','명절마다 집이 시끌벅적했다.');
   else if(e.honor>=40) set('존경받은 어른','많은 사람이 고개 숙여 인사했다.');
@@ -170,3 +172,14 @@ const ACTIONS = [
 const ACTM={}; ACTIONS.forEach(a=>ACTM[a.k]=a);
 function actReady(S,a){ return a.show(S) && !(S.actCd && S.actCd[a.k]!=null && S.age < S.actCd[a.k]); }
 function doAction(S,k){ const a=ACTM[k]; if(!a || !actReady(S,a)) return null; (S.actCd=S.actCd||{})[k]=S.age+a.cd; S._decide=true; const r=a.run(S); S._decide=false; S.quietM=0; return r; }
+
+// ---------- 2회차: 운이 작용하는 선택 표시 · 첫해 빨리 ----------
+const _bcLuck = buildCard;
+buildCard = function(S,d){
+  const c=_bcLuck(S,d);
+  try{ let src=null; if(d.kind==='ev') src=EVMAP[d.id].c; else if(d.kind==='news') src=NEWS[d.idx].c; else if(d.kind==='ms' && d._m) src=d._m.choices;
+    if(src) c.choices.forEach((ch,i)=>{ const r=src[i]&&src[i].run; if(r && /R\(\)|ri\(|pick\(/.test(r.toString())) ch.luck=true; }); }catch(e){}
+  return c;
+};
+const _paceBase = paceMult;
+paceMult = function(S){ let m=_paceBase(S); if(S && S.age===0 && S.dream) m=Math.max(m,2.2); return m; };

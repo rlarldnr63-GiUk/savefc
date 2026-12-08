@@ -51,7 +51,7 @@ const PREP = {대기업:'서류·인적성·면접', 공무원:'1년에 한 번 
   운동선수:'입단 테스트', '배우·모델':'오디션', '디자이너·예술가':'포트폴리오', 셰프:'주방 막내부터', 기술자:'자격증 + 현장', 영업직:'말솜씨가 무기', 크리에이터:'채널 개설', 아이돌:'데뷔조'};
 function chanceWord(p){ return p>=.6?'해볼 만하다':p>=.3?'도전해볼 만하다':p>=.12?'쉽지 않다':'아주 어렵다'; }
 MS.track.build = function(S,d){
-  d=d||{}; const all=trackOptions(S), page=d.page||0, per=3;
+  d=d||{}; const all=trackOptions(S), page=d.page||0, per=4;
   const list=all.slice(page*per, page*per+per);
   const ch=list.map(t=>({l:`${t} · ${JOBCAT[t]?.prep||PREP[t]||''} (${chanceWord(clamp(estP(S,t),0,1))})`, run:S=>{
     S.track=t; S.attempts=0;
