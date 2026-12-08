@@ -58,6 +58,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{outline:2px so
 .shop-row .e{font-size:20px} .shop-row b{font-size:13.5px; display:block} .shop-row small{font-size:11.5px; color:var(--muted); line-height:1.35}
 .shop-row.off{opacity:.55} .shop-row.own{background:var(--soft); border-radius:8px; padding:6px 8px; border:none} .shop-row i{font-style:normal; font-size:12px; color:var(--muted)}
 .btn.sm{padding:4px 10px; font-size:12.5px; min-height:0}
+.turns{display:grid; gap:4px; font-size:12.5px; background:var(--soft); border-radius:8px; padding:8px 10px}
+.turns div{line-height:1.45} .turns small{color:var(--muted)} .turns .num{color:var(--seal); font-weight:700}
 .funeral{position:fixed; inset:0; z-index:200; background:#1d1b18; opacity:1; transition:opacity .5s}
 .funeral.out{opacity:0}
 .funeral canvas{display:block}
@@ -334,7 +336,7 @@ function start(){ stop(); timer=setInterval(tick,100); }
 function stop(){ if(timer) clearInterval(timer); timer=null; }
 function tick(){
   if(ended||pending||!speed) return;
-  S.month += .01*speed;            // 1배속: 한 달 10초, 1년 2분
+  S.month += .01*speed*(typeof paceMult==='function'? paceMult(S) : 1);   // 1배속: 한 달 10초(1년 2분), 조용한 구간·노년은 자동으로 빨라진다
   while(!pending && !ended && Math.floor(S.month) > S.monthDone){
     S.monthDone++;
     const m=S.monthDone;
@@ -474,14 +476,20 @@ function talPanel(){
 }
 function renderShop(){
   const el=document.getElementById('shop'); if(!el||!S) return;
+  if(S.age<15){ el.hidden=true; return; } el.hidden=false;
   const owned=SHOP.filter(it=>(S.items&&S.items[it.k]) || (S.house&&S.house.tag===it.k));
   const all=SHOP.filter(it=>!owned.includes(it)); const avail=[...all.filter(it=>canBuy(S,it)), ...all.filter(it=>!canBuy(S,it)).slice(0,2)];
   const fxT=it=>Object.entries(it.fx).map(([k,v])=>`${SK[k]||k}+${v}`).join(' ');
-  const key=JSON.stringify([Math.floor(S.money/500), owned.map(x=>x.k), S.age>=20, S.dead]); if(el.dataset.k===key) return; el.dataset.k=key;
-  el.innerHTML=`<div class="shop-h"><b>돈으로 할 수 있는 것</b><small>현금 ${won(S.money)}</small></div>`+
+  const acts=ACTIONS.filter(a=>a.show(S));
+  const key=JSON.stringify([Math.floor(S.money/500), owned.map(x=>x.k), S.age, S.dead, acts.map(a=>a.k+actReady(S,a)), S.f.has('연애중'), S.job&&S.job.name]); if(el.dataset.k===key) return; el.dataset.k=key;
+  const shopRows = S.age<20? '' : null;
+  el.innerHTML=`<div class="shop-h"><b>내가 먼저 할 수 있는 것</b><small>현금 ${won(S.money)}</small></div>`+
+    acts.map(a=>{ const ok=actReady(S,a); return `<div class="shop-row ${ok?'':'off'}"><span class="e">${a.e}</span><span><b>${a.n}</b><small>${esc(a.d)}</small></span><button class="btn sm" data-act="${a.k}" ${ok?'':'disabled'}>${ok?'하기':(S.actCd[a.k]-S.age)+'년 뒤'}</button></div>`; }).join('')+
+    (S.age<20? '' : `<div class="shop-h" style="margin-top:6px"><b>돈으로 할 수 있는 것</b></div>`)+
     (owned.length?`<div class="shop-own">${owned.map(it=>`<div class="shop-row own"><span class="e">${it.e}</span><span><b>${it.n}</b><small>지금 ${won(it.house?S.house.val:S.items[it.k].v)} · ${fxT(it)}</small></span>${it.house?'<i>보유</i>':`<button class="btn ghost sm" data-sell="${it.k}">팔기</button>`}</div>`).join('')}</div>`:'')+
-    avail.map(it=>{ const ok=canBuy(S,it); return `<div class="shop-row ${ok?'':'off'}" title="${esc(it.d)}"><span class="e">${it.e}</span><span><b>${it.n}</b><small>${won(it.price)}${it.house?' · 40%면 대출':''} · ${fxT(it)}${it.up?` · 유지비 ${won(it.up)}`:''}</small></span><button class="btn sm" data-buy="${it.k}" ${ok?'':'disabled'}>${ok?'사기':S.age<20?'20세~':'부족'}</button></div>`; }).join('');
+    (S.age<20? [] : avail).map(it=>{ const ok=canBuy(S,it); return `<div class="shop-row ${ok?'':'off'}" title="${esc(it.d)}"><span class="e">${it.e}</span><span><b>${it.n}</b><small>${won(it.price)}${it.house?' · 40%면 대출':''} · ${fxT(it)}${it.up?` · 유지비 ${won(it.up)}`:''}</small></span><button class="btn sm" data-buy="${it.k}" ${ok?'':'disabled'}>${ok?'사기':S.age<20?'20세~':'부족'}</button></div>`; }).join('');
   el.querySelectorAll('[data-buy]').forEach(b=>b.addEventListener('click',()=>{ if(buyItem(S,b.dataset.buy)){ S.customShop=true; pushFeed('dec', `${SHOPM[b.dataset.buy].e} ${SHOPM[b.dataset.buy].n}을(를) 샀다<small>${esc(SHOPM[b.dataset.buy].d)}</small>`); el.dataset.k=''; updateStats(); save(); } }));
+  el.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{ const a=ACTM[b.dataset.act]; const before=snap(); const t=doAction(S,b.dataset.act); if(t!=null){ pushFeed('dec', `${a.e} ${a.n}<small>${esc(t)}</small>${dHtml(before, snap())}`); el.dataset.k=''; updateStats(); save(); if(S.queue.length && !pending) processMonth(S.monthDone||1); } }));
   el.querySelectorAll('[data-sell]').forEach(b=>b.addEventListener('click',()=>{ if(sellItem(S,b.dataset.sell)){ el.dataset.k=''; updateStats(); save(); } }));
 }
 function updateStats(){
@@ -604,6 +612,7 @@ function renderEnding(e){ const hlist=S.hlist.slice(-10);
       <div><span>화환</span><b>${(S.wreaths||[]).length}개</b><i>${esc((S.wreaths||[])[0]||'-')}</i></div>
     </div>
     <p class="quote">${esc(e.quote)}</p>
+    ${(e.turns||[]).length?`<div class="turns"><div class="tal-k">인생을 바꾼 선택</div>${e.turns.map(t=>`<div><span class="num">${t.age}세</span> <b>${esc(t.l)}</b> <small>${esc(t.t)}</small></div>`).join('')}</div>`:''}
     <div class="row"><button class="btn primary" id="again" style="flex:1">다시 태어나기</button><button class="btn" id="copy" style="flex:1">결과 복사</button><button class="btn" id="more" style="flex:1">자세히 보기</button></div>
   </section>
   <textarea id="sharetxt" readonly hidden style="width:100%;height:140px;font:inherit;font-size:13px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(share)}</textarea>
