@@ -3670,11 +3670,11 @@ ending = function(S){
   else if(S.age>=95) set('백세 인생','한 세기를 건너왔다. 바뀐 세상을 다 봤다.');
   else if(e.asset>=300000 && S.wealth0<=6) set('자수성가 부자','맨손으로 시작해 큰 재산을 일궜다.');
   else if(e.asset>=300000) set('대를 이은 부자','물려받은 것을 지켜냈고, 더 불렸다.');
-  else if(S.age>=70 && ['황혼의 로맨스','자서전 작가','순례길 완주','실버 유튜버'].filter(x=>T.has(x)).length>=1 && e.avgH>=42) set('늦게 꽃핀 인생','남들이 끝났다고 할 때 새로 시작했다.');
   else if(S.f.has('꿈이룸') && S.dream) set(`꿈을 이룬 ${S.dream}`,'어릴 적 적어 낸 장래희망대로 살았다.');
   else if(S.kids>=3 && (S.h.kid||0)>=60) set('대가족의 어른','명절마다 집이 시끌벅적했다.');
   else if(e.honor>=40) set('존경받은 어른','많은 사람이 고개 숙여 인사했다.');
   else if(e.asset<0) set('빚과 싸운 인생','끝까지 갚으려 애썼다.');
+  else if(S.age>=70 && ['황혼의 로맨스','순례길 완주','실버 유튜버'].filter(x=>T.has(x)).length + (T.has('자서전 작가')?.5:0) >= 1.5) set('늦게 꽃핀 인생','남들이 끝났다고 할 때 새로 시작했다.');
   else if(e.succ>=.45 && e.hap>=.42) set('대한민국 1%의 여유','가진 것도, 곁에 있는 사람도 많았다.');
   else if(married && S.kids===0 && e.hap>=.36 && S.age>=55) set('둘이서 행복했던','둘이라서 충분했다.');
   else if(!S.f.has('기혼') && e.avgH>=54 && S.age>=55) set('혼자여서 자유로웠던','누구의 무엇도 아닌, 나로 살았다.');
@@ -3719,7 +3719,7 @@ buildCard = function(S,d){
   return c;
 };
 const _paceBase = paceMult;
-paceMult = function(S){ let m=_paceBase(S); if(S && S.age===0 && S.dream) m=Math.max(m,2.2); return m; };
+paceMult = function(S){ let m=_paceBase(S); if(S && S.age===0) m=Math.max(m, S.dream? 4 : 2.5); return m; };   // 첫해는 꿈 고르기 → 돌잡이까지 빠르게
 
 /* ===== 실시간 뉴스: 매주 자동 업데이트되는 파일 =====
    - 이 파일만 고친다. NEWS 끝에 push 하므로 기존 뉴스 번호(저장 데이터)가 바뀌지 않는다.
