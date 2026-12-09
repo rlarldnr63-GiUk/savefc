@@ -191,3 +191,8 @@ yearTick = function(S,ms){
   const was=S.dead; _ytBV(S,ms);
   if(care && S.dead && !was && !/사고|전쟁|조난|낙뢰|납치|순직|감금/.test(S.cause||'') && R()<.3){ S.dead=false; S.cause=null; S.queue=S.queue.filter(q=>q.kind!=='death'); }
 };
+
+// 노년·출생·재미 사건도 인생마다 절반만 일어난다 (늦게 추가된 사건들은 앞의 '이번 인생 OFF' 규칙을 못 받았다)
+const _ngBV2 = newGame;
+newGame = function(name, mode){ const r=_ngBV2(name,mode); S.evOff2={}; [...LATE, ...OLD_EV].forEach(e=>{ if(R()<.5) S.evOff2[e.id]=1; }); return r; };
+[...LATE, ...OLD_EV].forEach(e=>{ const f=e.if; e.if=S=>!(S.evOff2&&S.evOff2[e.id]) && f(S); });
